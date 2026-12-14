@@ -1,6 +1,6 @@
 {
   "name": "ant-usage",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A row above the prompt with colour-coded 5-hour and 7-day plan usage, their reset times, and context fill toward auto-compaction",
   "author": {
     "name": "Anthony M.",

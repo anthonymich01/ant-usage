@@ -13,6 +13,8 @@ const TRACK_COLOR = '#8b8b8b40'
 const RING = { size: 14, stroke: 2.5, trackColor: '#8b8b8b66' }
 const ICON = { size: 12, color: '#8b8b8b' }
 const MINUTE = 60_000
+/** The `$.store` key holding the last plan windows seen, shared by every session. */
+const LAST_WINDOWS_KEY = 'lastWindows'
 
 /** The surface's elements, and its Svg where it draws one (the terminal does not). */
 type Meter = { table: ElementTable<RenderSurface>; Svg: ElementTable<'vscode'>['Svg'] | null }
@@ -108,27 +110,52 @@ function planWindows(rateLimits: SessionRateLimit[]): UsageWindow[] {
 }
 
 /**
+ * The plan windows saved by the last session that saw them, so a new chat
+ * shows them before its first reply. A window whose reset has passed has
+ * started over: it reads 0% with no countdown until a reply reports it.
+ */
+async function savedWindows($: EngineInterface, nowMs: number): Promise<UsageWindow[]> {
+  const saved = await $.store.get(LAST_WINDOWS_KEY)
+  if (!Array.isArray(saved)) return []
+
+  return (saved as UsageWindow[])
+    .filter(window => typeof window?.kind === 'string' && typeof window.percentUsed === 'number')
+    .map(window => {
+      const resetMs = window.resetsAt ? Date.parse(window.resetsAt) : NaN
+      return Number.isFinite(resetMs) && resetMs <= nowMs ? { kind: window.kind, percentUsed: 0 } : window
+    })
+}
+
+/**
  * How full the context is on its way to auto-compaction, or to the whole
- * window when auto-compaction is off. The summary breakdown is a local
- * estimate and sends no request.
+ * window when auto-compaction is off. Before the first reply of a session (or
+ * of a just-compacted context) the engine has no fill yet: that reads as 0%.
+ * The summary breakdown is a local estimate and sends no request.
  */
 async function contextFill($: EngineInterface): Promise<ContextFill | null> {
   const { context } = await $.session.usage({ breakdown: 'summary' })
-  if (context.tokens === undefined) return null
 
   const threshold = context.breakdown?.isAutoCompactEnabled ? context.breakdown.autoCompactThreshold : undefined
   const limit = threshold ?? context.window
   if (!limit) return null
 
-  return { percent: Math.round((context.tokens / limit) * 100), isToCompaction: threshold !== undefined }
+  return { percent: Math.round(((context.tokens ?? 0) / limit) * 100), isToCompaction: threshold !== undefined }
 }
 
 /**
  * Stores the latest figures and the time the reset countdowns count from.
+ * Fresh plan windows are saved for the next session; with none reported yet,
+ * the band keeps the ones it already shows.
  */
 async function record($: EngineInterface, rateLimits: SessionRateLimit[]) {
-  const next: UsageReading = { windows: planWindows(rateLimits), context: await contextFill($) }
-  await update($, reading, () => next)
+  const fresh = planWindows(rateLimits)
+  const context = await contextFill($)
+
+  if (fresh.length > 0) {
+    await $.store.set(LAST_WINDOWS_KEY, fresh).catch(() => undefined)
+  }
+
+  await update($, reading, previous => ({ windows: fresh.length > 0 ? fresh : (previous?.windows ?? []), context }))
   await tick($)
 }
 
@@ -143,6 +170,9 @@ async function tick($: EngineInterface) {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
+    const nowMs = await $.clock.now()
+    const restored = await savedWindows($, nowMs)
+    await update($, reading, previous => ({ windows: previous?.windows.length ? previous.windows : restored, context: previous?.context ?? null }))
     await record($, (await $.session.usage()).rateLimits)
     $.clock.every(MINUTE, () => void tick($))
 
