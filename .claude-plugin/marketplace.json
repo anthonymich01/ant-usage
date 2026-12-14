@@ -1,0 +1,14 @@
+{
+  "name": "ant-usage",
+  "description": "Plan usage and context fill above the Claude Code prompt",
+  "owner": {
+    "name": "Anthony M.",
+    "url": "https://github.com/anthonymich01"
+  },
+  "plugins": [
+    {
+      "name": "ant-usage",
+      "source": "./"
+    }
+  ]
+}

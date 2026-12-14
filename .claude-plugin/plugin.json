@@ -1,0 +1,13 @@
+{
+  "name": "ant-usage",
+  "version": "1.0.0",
+  "description": "A row above the prompt with colour-coded 5-hour and 7-day plan usage, their reset times, and context fill toward auto-compaction",
+  "author": {
+    "name": "Anthony M.",
+    "url": "https://github.com/anthonymich01"
+  },
+  "homepage": "https://github.com/anthonymich01/ant-usage",
+  "repository": "https://github.com/anthonymich01/ant-usage",
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
