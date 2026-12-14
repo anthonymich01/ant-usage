@@ -2,6 +2,8 @@
 
 A Claude Code plugin that adds a row above the prompt box showing your plan usage and context fill:
 
+![ant-usage screenshot](assets/screenshot.png)
+
 - **5h** and **7d**: thin bars of how much of each plan window is used, with a clock icon and the time until it resets.
 - **ctx**: a ring that fills clockwise as the context grows toward auto-compaction (or toward the full window when auto-compaction is off).
 
